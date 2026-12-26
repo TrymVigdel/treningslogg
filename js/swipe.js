@@ -153,10 +153,20 @@
       const finish = () => {
         clearTimeout(timer);
         landing = null;
-        if (ghost) ghost.el.remove();
         reset();
         // Har man trykket en annen fane mens siden gled, gjelder trykket.
-        if (change && current() === from) go(next, false);
+        const swap = change && current() === from;
+        if (swap) {
+          // Siden tegnes usynlig mens kopien fortsatt vises. Ellers blinker det når den bygges opp.
+          main.style.visibility = 'hidden';
+          go(next, false);
+        }
+        const show = () => {
+          if (ghost) ghost.el.remove();
+          main.style.visibility = '';
+        };
+        if (swap && ghost) requestAnimationFrame(() => requestAnimationFrame(show));
+        else show();
         lens.style.transitionDuration = '';
         settle();
       };
