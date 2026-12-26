@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.25.0';
+  const APP_VERSION = '2.26.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
@@ -265,6 +265,7 @@
   }
 
   function startWorkout(templateId) {
+    ui.pick = null;
     const t = state.templates.find((x) => x.id === templateId);
     state.active = {
       id: uid(),
@@ -571,15 +572,19 @@
   /* Hva som står for tur, med runden Push → Pull → Legs → Pause. */
   function nextCard({ template, rest, cycle }) {
     if (!template) return '';
-    const resting = rest === 'today';
-    const title = resting ? 'Pausedag i dag' : `Neste: ${esc(template.name)}`;
-    const text = resting ? `${esc(template.name)} står for tur i morgen.`
-      : rest === 'tomorrow' ? `Pausedag i morgen, så ${esc(template.name)}.` : 'Anbefalt som neste økt.';
+    // Man kan velge en annen økt i runden. Anbefalingen blir stående blå.
+    const picked = cycle && cycle.find((t) => t.id === ui.pick && (rest === 'today' || t !== template));
+    const resting = rest === 'today' && !picked;
+    const shown = picked || template;
+    const title = picked ? `Valgt: ${esc(picked.name)}` : resting ? 'Pausedag i dag' : `Neste: ${esc(template.name)}`;
+    const text = picked ? (rest === 'today' ? 'Anbefalingen er pause i dag.' : `Anbefalt er ${esc(template.name)}.`)
+      : resting ? `${esc(template.name)} står for tur i morgen.`
+        : rest === 'tomorrow' ? `Pausedag i morgen, så ${esc(template.name)}.` : 'Anbefalt som neste økt.';
     const at = rest ? 3 : cycle ? cycle.indexOf(template) : -1;
-    const steps = cycle ? `<ol class="cycle" aria-label="Runden">${[...cycle.map((t) => t.name), 'Pause'].map((name, i) =>
-      `<li${i === at ? ' class="on" aria-current="step"' : ''}>${esc(name)}</li>`).join('')}</ol>` : '';
+    const step = (t, i) => `<li><button class="${[i === at && 'on', t === picked && 'picked'].filter(Boolean).join(' ')}" data-act="pick" data-id="${t.id}" aria-pressed="${t === picked}">${esc(t.name)}</button></li>`;
+    const steps = cycle ? `<ol class="cycle" aria-label="Runden">${cycle.map(step).join('')}<li><span${at === 3 ? ' class="on"' : ''}>Pause</span></li></ol>` : '';
     return `<section class="card recommend"><div class="recommend-head"><div><h2>${title}</h2><p class="muted small">${text}</p></div>
-      ${rest ? '' : `<button class="pill-btn" data-act="start" data-id="${template.id}">Start</button>`}</div>${steps}</section>`;
+      ${(rest && !picked) ? '' : `<button class="pill-btn" data-act="start" data-id="${shown.id}">Start</button>`}</div>${steps}</section>`;
   }
 
   function viewTrain() {
@@ -1159,6 +1164,7 @@
     const order = Object.keys(VIEWS);
     const dir = Math.sign(order.indexOf(tab) - order.indexOf(ui.tab));
     ui.tab = tab;
+    ui.pick = null;
     ui.exId = null;
     ui.builder = null;
     ui.editing = null;
@@ -1276,6 +1282,12 @@
       if (before != null && spot()) scrollBy(0, spot().getBoundingClientRect().top - before);
     },
     'builder-up': (d) => { move(ui.builder.ids, +d.i, -1); render(); },
+    pick: (d) => {
+      ui.pick = ui.pick === d.id ? null : d.id;
+      const y = scrollY;
+      render();
+      scrollTo(0, y);
+    },
     swap: (d) => {
       const item = state.active.items[+d.i];
       if (item.exId === d.id) return;
