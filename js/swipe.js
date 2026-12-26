@@ -10,7 +10,7 @@
     const lens = nav.querySelector('.lens');
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const index = () => tabs.indexOf(current());
-    let busy = false;
+    let landing = null; // fullfører sveipet som fortsatt glir på plass
 
     /* pos er et desimaltall: 1,5 er midt mellom fane 1 og 2. */
     function place(pos, lifted = false) {
@@ -65,16 +65,15 @@
       drag = null;
       reset();
       nav.classList.remove('swiping');
-      busy = false;
     }
 
     document.addEventListener('touchstart', (ev) => {
-      if (busy || ev.touches.length !== 1) return;
+      if (ev.touches.length !== 1) return;
       if (drag) { clear(); settle(); } // forrige sveip fikk aldri noen avslutning
       if (!canSwipe()) return;
       if (ev.target.closest('.tabs, .sheet, .update, .filters, [data-grip], input, select, textarea')) return;
       const t = ev.touches[0];
-      drag = { x: t.clientX, y: t.clientY, dx: 0, axis: null, ghost: null, frame: 0, speed: 0, lastX: t.clientX, lastAt: ev.timeStamp };
+      drag = { target: ev.target, x: t.clientX, y: t.clientY, dx: 0, axis: null, ghost: null, frame: 0, speed: 0, lastX: t.clientX, lastAt: ev.timeStamp };
     }, { passive: true });
 
     function paint() {
@@ -86,8 +85,8 @@
       place(index() - drag.dx / innerWidth);
     }
 
-    document.addEventListener('touchmove', (ev) => {
-      if (!drag || busy) return;
+    function moved(ev) {
+      if (!drag) return;
       if (!canSwipe()) { clear(); settle(); return; } // en øvelse er løftet for sortering
       const t = ev.touches[0];
       if (!drag.axis) {
@@ -96,6 +95,19 @@
         if (Math.hypot(dx, dy) < 10) return;
         drag.axis = Math.abs(dx) > Math.abs(dy) * 1.4 ? 'x' : 'y';
         if (drag.axis === 'y') { drag = null; return; }
+        if (landing) {
+          // Nytt sveip før forrige var ferdig: land den straks, så man slipper å vente.
+          const next = drag;
+          drag = null;
+          landing();
+          drag = next;
+          if (!drag.target.isConnected) {
+            // Siden fingeren startet på er byttet ut, og da når ikke hendelsene fram til dokumentet.
+            drag.target.addEventListener('touchmove', moved, { passive: false });
+            drag.target.addEventListener('touchend', release);
+            drag.target.addEventListener('touchcancel', release);
+          }
+        }
         drag.x = t.clientX; // start fra null, så siden ikke hopper
         main.style.transformOrigin = `50% ${scrollY + innerHeight / 2}px`; // midt på skjermen, ikke midt på siden
         main.style.willChange = 'transform, opacity';
@@ -113,10 +125,11 @@
       if (next && !drag.ghost && !calm.matches) drag.ghost = ghostFor(next, side);
       drag.dx = next ? dx : dx * 0.18; // strikk i endene
       if (!drag.frame) drag.frame = requestAnimationFrame(paint);
-    }, { passive: false });
+    }
+    document.addEventListener('touchmove', moved, { passive: false });
 
     function release(ev) {
-      if (!drag || busy) return;
+      if (!drag) return;
       if (drag.axis !== 'x') { drag = null; return; }
       if (ev.touches.length) return; // en annen finger ligger fortsatt på
       cancelAnimationFrame(drag.frame);
@@ -124,24 +137,31 @@
       const next = tabs[index() + side];
       const speed = -drag.speed * side; // positiv: på vei mot neste side
       const change = ev.type === 'touchend' && next && speed > -0.2
-        && (Math.abs(drag.dx) > innerWidth * 0.3 || (speed > 0.35 && Math.abs(drag.dx) > 24));
-      busy = true;
+        && (Math.abs(drag.dx) > innerWidth * 0.25 || (speed > 0.3 && Math.abs(drag.dx) > 20));
       const from = current();
       nav.classList.remove('swiping');
       lens.classList.remove('dragging');
       if (calm.matches) { clear(); if (change) go(next, false); settle(); return; }
       const left = change ? innerWidth - Math.abs(drag.dx) : Math.abs(drag.dx);
-      const ms = Math.round(Math.max(340, Math.min(620, (left / Math.max(0.6, Math.abs(speed))) * 1.4)));
+      const ms = Math.round(Math.max(150, Math.min(260, left / Math.max(1.2, Math.abs(speed)))));
       lens.style.transitionDuration = `${ms}ms`;
       move(change ? -side * innerWidth : 0, ms);
       place(change ? index() + side : index());
-      setTimeout(() => {
+      const ghost = drag.ghost;
+      drag = null;
+      let timer = 0;
+      const finish = () => {
+        clearTimeout(timer);
+        landing = null;
+        if (ghost) ghost.el.remove();
+        reset();
         // Har man trykket en annen fane mens siden gled, gjelder trykket.
-        if (change && current() === from) { reset(); go(next, false); }
+        if (change && current() === from) go(next, false);
         lens.style.transitionDuration = '';
-        clear();
         settle();
-      }, ms);
+      };
+      timer = setTimeout(finish, ms);
+      landing = finish;
     }
     document.addEventListener('touchend', release);
     document.addEventListener('touchcancel', release);
@@ -197,6 +217,6 @@
     nav.addEventListener('click', (ev) => { if (swallow) { swallow = false; ev.stopImmediatePropagation(); } }, true);
 
     settle();
-    return { sync: () => { if (!busy && !bar && !lens.classList.contains('lifted')) place(index()); } };
+    return { sync: () => { if (!landing && !bar && !lens.classList.contains('lifted')) place(index()); } };
   };
 })(window);
