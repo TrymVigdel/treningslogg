@@ -1,5 +1,5 @@
 /* Øk VERSION hver gang du publiserer endringer. Treningsdata ligger i localStorage og røres ikke. */
-const VERSION = '2.22.0';
+const VERSION = '2.23.0';
 const PREFIX = 'treningslogg-';
 const CACHE = PREFIX + VERSION;
 const FILES = [

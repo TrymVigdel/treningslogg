@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.22.0';
+  const APP_VERSION = '2.23.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
@@ -1124,6 +1124,7 @@
 
   let swipe = null;
   let sorter = null;
+  let peeking = false; // fingeren holdes på en muskel
   const VIEWS = { train: viewTrain, history: viewHistory, progress: viewProgress, more: viewMore };
 
   function render() {
@@ -1487,6 +1488,64 @@
     else if (hovered.startsWith('radar:')) hideBubble();
   });
 
+  /*
+   * Finger: hold på en muskel for å se boblen, og dra videre for å se de andre. Den forsvinner når man slipper.
+   * Et kort trykk åpner detaljene som før.
+   */
+  const PEEK_MS = 180;
+  let press = null;
+  let swallowClick = false;
+
+  function endPress() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    if (peeking) {
+      peeking = false;
+      hideBubble();
+      // Slippet etter et hold skal ikke også åpne detaljene.
+      swallowClick = true;
+      setTimeout(() => { swallowClick = false; }, 400);
+    }
+    press = null;
+  }
+
+  // Boblen legges godt over fingeren, ellers står fingeren foran den.
+  const peekAt = (target, x, y) => showBubble(target, { clientX: x, pageY: y + scrollY - 34 });
+
+  document.addEventListener('pointerdown', (ev) => {
+    swallowClick = false;
+    if (ev.pointerType === 'mouse') return;
+    endPress();
+    const target = ev.target.closest('svg [data-act="muscle"]');
+    if (!target) return;
+    press = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    press.timer = setTimeout(() => {
+      if (!target.isConnected) return;
+      peeking = true;
+      peekAt(target, press.x, press.y);
+    }, PEEK_MS);
+  });
+  document.addEventListener('pointermove', (ev) => {
+    if (!press || ev.pointerId !== press.id) return;
+    if (!peeking) {
+      if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) endPress(); // vanlig rulling eller sveip
+      return;
+    }
+    // Berøringen «eier» elementet den startet på, så vi må spørre hva som ligger under fingeren nå.
+    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('svg [data-act="muscle"]');
+    if (under) peekAt(under, ev.clientX, ev.clientY);
+  });
+  document.addEventListener('pointerup', endPress);
+  document.addEventListener('pointercancel', endPress);
+  document.addEventListener('touchmove', (ev) => { if (peeking && ev.cancelable) ev.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', (ev) => { if (press) ev.preventDefault(); });
+  document.addEventListener('click', (ev) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    ev.stopPropagation();
+    ev.preventDefault();
+  }, true);
+
   // Musa ute av vinduet, eller siden rullet unna: boblen skal ikke bli hengende.
   document.documentElement.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hideBubble(); });
   addEventListener('scroll', hideBubble, { passive: true });
@@ -1576,7 +1635,7 @@
     else commit();
   });
   // Ikke sveip bort fra en økt som er under bygging; da ville den forsvinne.
-  swipe = Swipe({ tabs: Object.keys(VIEWS), current: () => ui.tab, canSwipe: () => !ui.builder && $('#sheet').hidden && !sorter.active(), preview: previewTab, go: goTab });
+  swipe = Swipe({ tabs: Object.keys(VIEWS), current: () => ui.tab, canSwipe: () => !ui.builder && $('#sheet').hidden && !sorter.active() && !peeking, preview: previewTab, go: goTab });
   if (loadError) toast('Lagrede data kunne ikke leses. En kopi er tatt vare på. Importer en sikkerhetskopi under Mer.', 'warn');
 
   if (navigator.storage && navigator.storage.persist) {
