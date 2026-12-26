@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.24.0';
+  const APP_VERSION = '2.25.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
@@ -1489,7 +1489,7 @@
   });
 
   /*
-   * Finger: hold på en muskel for å se boblen, og dra videre for å se de andre. Den forsvinner når man slipper.
+   * Finger: hold på en muskel eller i grafen for å se boblen, og dra videre for å se de andre. Den forsvinner når man slipper.
    * Et kort trykk åpner detaljene som før.
    */
   const PEEK_MS = 180;
@@ -1516,7 +1516,7 @@
     swallowClick = false;
     if (ev.pointerType === 'mouse') return;
     endPress();
-    const target = ev.target.closest('svg [data-act="muscle"]');
+    const target = ev.target.closest(BUBBLE_TARGET);
     if (!target) return;
     press = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
     press.timer = setTimeout(() => {
@@ -1532,7 +1532,7 @@
       return;
     }
     // Berøringen «eier» elementet den startet på, så vi må spørre hva som ligger under fingeren nå.
-    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('svg [data-act="muscle"]');
+    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(BUBBLE_TARGET);
     if (under) peekAt(under, ev.clientX, ev.clientY);
   });
   document.addEventListener('pointerup', endPress);

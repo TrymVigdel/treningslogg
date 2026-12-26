@@ -444,4 +444,4 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .cycle li { text-align: center; font-size: 13px; padding: 7px 2px; border-radius: 14px; background: var(--field); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cycle li.on { background: var(--accent); color: #fff; font-weight: 700; }
 /* Langt trykk på figuren skal vise boblen, ikke telefonens meny. */
-svg.body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+svg.body, svg.radar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
