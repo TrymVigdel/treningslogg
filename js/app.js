@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.28.0';
+  const APP_VERSION = '2.29.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
@@ -1535,6 +1535,24 @@
   // Boblen legges godt over fingeren, ellers står fingeren foran den.
   const peekAt = (target, x, y) => showBubble(target, { clientX: x, pageY: y + scrollY - 34 });
 
+  /*
+   * Gruppen i grafen regnes ut fra vinkelen rundt midten, ikke fra hva fingeren treffer.
+   * Man må et stykke forbi skillet før den bytter, og helt inne i midten bytter den ikke,
+   * så den ikke hopper fram og tilbake.
+   */
+  function radarUnder(x, y) {
+    const svg = document.querySelector('main svg.radar');
+    if (!svg) return null;
+    const m = svg.getScreenCTM();
+    const dx = (x - m.e) / m.a - 170;
+    const dy = (y - m.f) / m.d - 125;
+    let axis = +hovered.slice(6);
+    const at = (Math.atan2(dy, dx) + Math.PI / 2) / (Math.PI / 4);
+    const off = ((at - axis) % 8 + 12) % 8 - 4;
+    if (Math.hypot(dx, dy) > 20 && Math.abs(off) > 0.68) axis = (Math.round(at) % 8 + 8) % 8;
+    return svg.querySelector(`[data-radar="${axis}"]`);
+  }
+
   document.addEventListener('pointerdown', (ev) => {
     swallowClick = false;
     if (ev.pointerType === 'mouse') return;
@@ -1546,6 +1564,8 @@
       if (!target.isConnected) return;
       peeking = true;
       peekAt(target, press.x, press.y);
+      // I grafen følger boblen fingeren direkte. Gli og uskarphet får den til å hakke her.
+      if (target.dataset.radar != null) bubble.classList.add('direct');
     }, PEEK_MS);
   });
   document.addEventListener('pointermove', (ev) => {
@@ -1555,7 +1575,8 @@
       return;
     }
     // Berøringen «eier» elementet den startet på, så vi må spørre hva som ligger under fingeren nå.
-    const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(BUBBLE_TARGET);
+    const under = hovered.startsWith('radar:') ? radarUnder(ev.clientX, ev.clientY)
+      : document.elementFromPoint(ev.clientX, ev.clientY)?.closest(BUBBLE_TARGET);
     if (under) peekAt(under, ev.clientX, ev.clientY);
   });
   document.addEventListener('pointerup', endPress);
