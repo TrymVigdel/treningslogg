@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.27.0';
+  const APP_VERSION = '2.28.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
@@ -255,7 +255,7 @@
       step: ex.type === 'kroppsvekt' ? 0 : plan.step == null ? ex.step : plan.step,
       skipped: false, declined: false,
     };
-    item.sets = suggestionFor(item).sets.map((s) => ({ w: ex.type === 'kroppsvekt' || (s.w == null && ex.bodyweight) ? 0 : s.w, r: s.r, done: false }));
+    item.sets = suggestionFor(item).sets.map((s) => ({ w: ex.type === 'kroppsvekt' || (s.w == null && ex.bodyweight) ? 0 : s.w, r: null, done: false }));
     return item;
   }
 
@@ -570,6 +570,18 @@
   }
 
   /* Hva som står for tur, med runden Push → Pull → Legs → Pause. */
+  /* Kg × reps fra forrige gang økta ble kjørt. */
+  function lastSession(templateId) {
+    const last = state.sessions.filter((s) => s.templateId === templateId).sort((a, b) => b.start - a.start)[0];
+    if (!last) return '';
+    const one = (it, x) => {
+      if (exercise(it.exId)?.bodyweight) return x.w ? `+${fmt(x.w)} × ${x.r}` : `${x.r} reps`;
+      return `${fmt(x.w)} × ${x.r}`;
+    };
+    return `<div class="last-session"><h3>Sist · ${date(last.start, { day: 'numeric', month: 'short' })} <span>kg × reps</span></h3><ul>${last.items.filter((it) => it.sets.length).map((it) =>
+      `<li><b>${esc(exName(it))}</b><span>${it.sets.map((x) => one(it, x)).join(' · ')}</span></li>`).join('')}</ul></div>`;
+  }
+
   function nextCard({ template, rest, cycle }) {
     if (!template) return '';
     // Man kan velge en annen økt i runden. Anbefalingen blir stående blå.
@@ -584,7 +596,7 @@
     const step = (t, i) => `<li><button class="${[i === at && 'on', t === picked && 'picked'].filter(Boolean).join(' ')}" data-act="pick" data-id="${t.id}" aria-pressed="${t === picked}">${esc(t.name)}</button></li>`;
     const steps = cycle ? `<ol class="cycle" aria-label="Runden">${cycle.map(step).join('')}<li><span${at === 3 ? ' class="on"' : ''}>Pause</span></li></ol>` : '';
     return `<section class="card recommend"><div class="recommend-head"><div><h2>${title}</h2><p class="muted small">${text}</p></div>
-      ${(rest && !picked) ? '' : `<button class="pill-btn" data-act="start" data-id="${shown.id}">Start</button>`}</div>${steps}</section>`;
+      ${(rest && !picked) ? '' : `<button class="pill-btn" data-act="start" data-id="${shown.id}">Start</button>`}</div>${steps}${lastSession(shown.id)}</section>`;
   }
 
   function viewTrain() {
@@ -1197,7 +1209,7 @@
     'add-set': (d) => {
       const item = state.active.items[+d.i];
       const prev = item.sets[item.sets.length - 1] || { w: item.bodyweight ? 0 : null, r: item.repMin };
-      item.sets.push({ w: prev.w, r: prev.r, done: false });
+      item.sets.push({ w: prev.w, r: null, done: false });
       commit();
     },
     'set-menu': (d) => {
@@ -1326,7 +1338,6 @@
         if (s.done) return;
         const v = source[Math.min(j, source.length - 1)];
         s.w = v.w;
-        s.r = v.r;
       });
       commit();
     },

@@ -451,3 +451,12 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .cycle .on.picked { color: #fff; }
 /* Langt trykk på figuren skal vise boblen, ikke telefonens meny. */
 svg.body, svg.radar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Forrige økt under runden */
+.last-session { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.last-session h3 { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.last-session h3 span { font-weight: 400; }
+.last-session ul { list-style: none; margin: 0; padding: 0; }
+.last-session li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 3px 0; font-size: 14px; }
+.last-session li b { font-weight: 600; min-width: 0; }
+.last-session li span { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
