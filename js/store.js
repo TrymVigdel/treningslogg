@@ -16,8 +16,8 @@
   const TYPES = { maskin: 'Maskin', stang: 'Stang', manualer: 'Manualer', kabel: 'Kabel', kroppsvekt: 'Kroppsvekt', 'kroppsvekt-vekt': 'Kroppsvekt med vekt' };
   const SEED_TYPES = {
     stang: ['benkpress', 'incline-benkpress', 'skulderpress', 'preacher-curl', 'jm-press', 'kneboy', 'frontboy', 'markloft', 'rumensk-markloft', 'hip-thrust'],
-    maskin: ['pec-deck', 'rear-delt-fly', 'beinpress', 'hacksquat', 'utspark', 'larcurl', 'sittende-larcurl', 'tahev'],
-    manualer: ['bicepscurl', 'bulgarsk-utfall'],
+    maskin: ['incline-smith', 'pec-deck', 'rear-delt-fly', 'beinpress', 'hacksquat', 'utspark', 'larcurl', 'sittende-larcurl', 'tahev'],
+    manualer: ['incline-manualer', 'bicepscurl', 'bulgarsk-utfall'],
     kabel: ['sidehev', 'hammercurl', 'close-grip-row', 'wide-grip-row', 'nedtrekk', 'sittende-roing', 'face-pull', 'pushdown', 'pushdown-en-hand'],
     kroppsvekt: ['pushups', 'situps', 'hengende-beinhev'],
     'kroppsvekt-vekt': ['pullups', 'chins', 'dips'],
@@ -37,7 +37,8 @@
   // [id, navn, muskelgruppe, per hantel/arm]
   const SEED_EXERCISES = [
     ['benkpress', 'Benkpress', 'Bryst'],
-    ['incline-benkpress', 'Incline benkpress', 'Bryst'],
+    ['incline-smith', 'Incline press, Smith', 'Bryst'],
+    ['incline-manualer', 'Incline press, manualer', 'Bryst', true],
     ['pec-deck', 'Pec deck', 'Bryst'],
     ['pullups', 'Pull-ups', 'Rygg'],
     ['close-grip-row', 'Close grip roing', 'Rygg'],
@@ -67,17 +68,20 @@
   ];
 
   // Øvelsene som kom i startinnhold nr. 2. Legges til én gang hos dem som har nr. 1.
-  const SEED_REV = 10;
+  const SEED_REV = 11;
   // Startøvelser for push og pull som ikke inngår i øktene. Tas bort hvis ingen økt bruker dem.
   const DROPPED_IN_8 = ['pushups', 'nedtrekk', 'sittende-roing', 'chins', 'face-pull', 'bicepscurl', 'dips'];
   // Øvelser man velger mellom under en økt: økta har én av dem, og man kan bytte til den andre.
-  const PAIRS = [['pushdown', 'pushdown-en-hand']];
+  const PAIRS = [['incline-smith', 'incline-manualer'], ['pushdown', 'pushdown-en-hand']];
+  // Teksten på valgknappene.
+  const VARIANTS = { 'incline-smith': 'Smith', 'incline-manualer': 'Manualer', pushdown: 'Begge hender', 'pushdown-en-hand': 'Én hånd' };
+  const variants = (exId) => (PAIRS.find((p) => p.includes(exId)) || []).map((x) => ({ id: x, label: VARIANTS[x] }));
   const partner = (exId) => { const pair = PAIRS.find((p) => p.includes(exId)); return pair ? pair.find((x) => x !== exId) : null; };
   const ADDED_IN_2 = ['incline-benkpress', 'pec-deck', 'pullups', 'close-grip-row', 'wide-grip-row', 'preacher-curl',
     'pushdown-en-hand', 'jm-press', 'frontboy', 'hacksquat', 'bulgarsk-utfall', 'sittende-larcurl'];
 
   const SEED_TEMPLATES = [
-    ['push', 'Push', ['benkpress', 'incline-benkpress', 'pec-deck', 'skulderpress', 'sidehev', 'jm-press', 'pushdown']],
+    ['push', 'Push', ['benkpress', 'incline-smith', 'pec-deck', 'skulderpress', 'sidehev', 'jm-press', 'pushdown']],
     ['pull', 'Pull', ['pullups', 'close-grip-row', 'wide-grip-row', 'rear-delt-fly', 'preacher-curl', 'hammercurl']],
     ['bein', 'Legs', ['kneboy', 'markloft', 'beinpress', 'utspark', 'larcurl', 'tahev']],
   ];
@@ -125,8 +129,25 @@
     // Nr. 10: Bein heter Legs. Navn man har valgt selv beholdes. Id-en er uendret.
     for (const t of state.templates) if (t.id === 'bein' && t.name === 'Bein') t.name = 'Legs';
     for (const s of [...state.sessions, state.active]) if (s && s.templateId === 'bein' && s.name === 'Bein') s.name = 'Legs';
+    if (state.seedRev < 11) splitIncline(state);
     state.seedRev = SEED_REV;
     return true;
+  }
+
+  /* Nr. 11: incline gjøres i Smith eller med manualer. Den gamle øvelsen blir bare hvis noe viser til den. */
+  function splitIncline(state) {
+    for (const exId of ['incline-smith', 'incline-manualer']) {
+      if (!state.exercises.some((e) => e.id === exId)) state.exercises.push(seedExercise(SEED_EXERCISES.find((row) => row[0] === exId)));
+    }
+    for (const t of state.templates) {
+      const has = t.items.some((i) => i.exId === 'incline-smith' || i.exId === 'incline-manualer');
+      t.items = t.items.filter((i) => !(has && i.exId === 'incline-benkpress'));
+      for (const i of t.items) if (i.exId === 'incline-benkpress') i.exId = 'incline-smith';
+    }
+    const items = [...state.sessions, state.active].flatMap((s) => (s ? s.items : []));
+    if (![...items, ...state.goals].some((x) => x.exId === 'incline-benkpress')) {
+      state.exercises = state.exercises.filter((e) => e.id !== 'incline-benkpress');
+    }
   }
 
   function addPullups(state) {
@@ -289,5 +310,5 @@
     storage.setItem(KEY, JSON.stringify(state));
   }
 
-  return { KEY, VERSION, GROUPS, TYPES, partner, seed, upgrade, clean, toBackup, parseBackup, load, save };
+  return { KEY, VERSION, GROUPS, TYPES, partner, variants, seed, upgrade, clean, toBackup, parseBackup, load, save };
 });

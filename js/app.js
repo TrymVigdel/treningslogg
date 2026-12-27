@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.29.0';
+  const APP_VERSION = '2.30.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
@@ -728,9 +728,9 @@
       const other = exercise(Store.partner(item.exId));
       let swap = '';
       if (other && !state.active.items.some((x) => x.exId === other.id)) {
-        const both = [exercise(item.exId), other].filter(Boolean).sort((a, b) => a.perHand - b.perHand);
+        const both = Store.variants(item.exId).filter((v) => exercise(v.id));
         swap = `<div class="swap" role="group" aria-label="Velg variant">${both.map((v) =>
-          `<button class="chip${v.id === item.exId ? ' on' : ''}" aria-pressed="${v.id === item.exId}" data-act="swap" data-i="${i}" data-id="${v.id}">${v.perHand ? 'Én hånd' : 'Begge hender'}</button>`).join('')}</div>`;
+          `<button class="chip${v.id === item.exId ? ' on' : ''}" aria-pressed="${v.id === item.exId}" data-act="swap" data-i="${i}" data-id="${v.id}">${v.label}</button>`).join('')}</div>`;
       }
       if (item.skipped) {
         return `<section class="card exercise skipped" ${style}>${ex}<button class="btn" data-act="unskip" data-i="${i}">Hoppet over – angre</button></section>`;

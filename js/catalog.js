@@ -14,6 +14,10 @@
       'Senk stanga rolig til brystet med albuene inntil.', 'Press opp til strake armer.']),
     'incline-benkpress': e('0047', 'Stang og skråbenk', ['Skuldre', 'Triceps'], [
       'Still benken på rundt 45 grader.', 'Senk stanga rolig til øvre del av brystet.', 'Press opp uten å miste kontakten med benken.']),
+    'incline-smith': e('', 'Smith-maskin og skråbenk', ['Skuldre', 'Triceps'], [
+      'Sett benken på rundt 30–45 grader midt under stanga.', 'Vri stanga løs og senk den rolig til øvre del av brystet.', 'Press opp, og vri stanga fast når du er ferdig.']),
+    'incline-manualer': e('', 'Manualer og skråbenk', ['Skuldre', 'Triceps'], [
+      'Sett benken på rundt 30–45 grader og start med manualene ved skuldrene.', 'Press opp til strake armer over øvre bryst.', 'Senk rolig til du kjenner strekk i brystet.']),
     'pec-deck': e('0596', 'Maskin', ['Skuldre'], [
       'Juster setet og ha ryggen mot puta.', 'Før håndtakene sammen foran brystet med lett bøyde albuer.', 'Klem, og la brystet strekkes rolig tilbake.']),
     pushdown: e('0201', 'Kabel', [], [

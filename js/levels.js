@@ -18,6 +18,8 @@
   const STANDARDS = {
     benkpress: std([0.75, 1.0, 1.35, 1.75], 'Bryst'),
     'incline-benkpress': std([0.6, 0.85, 1.15, 1.45], 'Bryst'),
+    'incline-smith': std([0.6, 0.85, 1.15, 1.45], 'Bryst'),
+    'incline-manualer': std([0.22, 0.32, 0.43, 0.55], 'Bryst'),
     'pec-deck': std([0.5, 0.75, 1.05, 1.4], 'Bryst'),
     pullups: std([1.05, 1.25, 1.5, 1.8], 'Rygg', true),
     chins: std([1.05, 1.25, 1.5, 1.8], 'Rygg', true),
