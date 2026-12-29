@@ -13,8 +13,8 @@
     let landing = null; // fullfører sveipet som fortsatt glir på plass
 
     /* pos er et desimaltall: 1,5 er midt mellom fane 1 og 2. */
-    function place(pos, lifted = false) {
-      lens.style.transform = `translateX(${pos * 100}%) scale(${lifted ? 1.06 : 1})`;
+    function place(pos, scale = 1) {
+      lens.style.transform = `translateX(${pos * 100}%) scale(${scale})`;
     }
     function settle() {
       lens.classList.remove('dragging', 'lifted', 'held');
@@ -190,12 +190,15 @@
     function follow(x, held) {
       lens.classList.toggle('held', !!held); // holdt nede: linsa sitter fast på pekeren
       lens.classList.add('dragging', 'lifted');
-      place(posAt(x), true);
+      place(posAt(x), held ? 1.2 : 1.06); // holdt med finger eller knapp: tydelig større
     }
 
     nav.addEventListener('pointerdown', (ev) => {
       swallow = false;
       bar = { x: ev.clientX, moved: false };
+      // Boblen vokser fram rundt fanen med en gang, og blir stor til man slipper.
+      lens.classList.add('dragging', 'lifted');
+      place(Math.round(posAt(ev.clientX)), 1.2);
     });
     nav.addEventListener('pointermove', (ev) => {
       if (!bar) {
@@ -211,12 +214,16 @@
       if (!bar.moved) { bar.moved = true; try { nav.setPointerCapture(ev.pointerId); } catch (e) { /* uten fangst virker det også */ } }
       follow(ev.clientX, true);
     });
-    nav.addEventListener('pointerleave', (ev) => { if (!bar && ev.pointerType === 'mouse') settle(); });
+    nav.addEventListener('pointerleave', (ev) => {
+      if (ev.pointerType !== 'mouse' || (bar && bar.moved)) return;
+      bar = null;
+      settle();
+    });
     const drop = (ev) => {
       if (!bar) return;
       const moved = bar.moved;
       bar = null;
-      if (!moved) return;
+      if (!moved) return settle(); // et trykk: klikket bytter fane etterpå
       swallow = true;
       const next = tabs[Math.round(posAt(ev.clientX))];
       if (ev.type === 'pointerup' && next !== current()) go(next);
