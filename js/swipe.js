@@ -4,6 +4,8 @@
 
   const EASE = 'cubic-bezier(.22,1,.36,1)'; // rolig utrulling, uten å sprette forbi
 
+  const HELD = '1.25, 1.45';
+
   root.Swipe = function ({ tabs, current, canSwipe, preview, go }) {
     const main = document.getElementById('main');
     const nav = document.getElementById('tabs');
@@ -190,7 +192,7 @@
     function follow(x, held) {
       lens.classList.toggle('held', !!held); // holdt nede: linsa sitter fast på pekeren
       lens.classList.add('dragging', 'lifted');
-      place(posAt(x), held ? 1.2 : 1.06); // holdt med finger eller knapp: tydelig større
+      place(posAt(x), held ? HELD : 1.06); // holdt med finger eller knapp: tydelig større
     }
 
     nav.addEventListener('pointerdown', (ev) => {
@@ -198,7 +200,7 @@
       bar = { x: ev.clientX, moved: false };
       // Boblen vokser fram rundt fanen med en gang, og blir stor til man slipper.
       lens.classList.add('dragging', 'lifted');
-      place(Math.round(posAt(ev.clientX)), 1.2);
+      place(Math.round(posAt(ev.clientX)), HELD);
     });
     nav.addEventListener('pointermove', (ev) => {
       if (!bar) {
