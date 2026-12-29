@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2.32.0';
+  const APP_VERSION = '2.33.0';
   const L = Logic;
   const $ = (sel, el = document) => el.querySelector(sel);
   const main = $('#main');
