@@ -83,9 +83,8 @@ p { color: #555b66; margin: 6px 0 16px; }
   let width, cell, lensW, pillW;
   // x = midten av linsen, p = 0 (grå pille) til 1 (løftet linse).
   const x = { v: 0, s: 0, to: 0 }, p = { v: 0, s: 0, to: 0 };
-  // q = hvor sammenklemt linsen er etter et støt mot enden. side = hvilken ende.
-  const q = { v: 0, s: 0, to: 0 };
-  let side = 0, touching = 0;
+  // Forbi enden gir linja mykt etter mot fingeren, som en strikk. Ingen sprett.
+  const pull = { v: 0, s: 0, to: 0 };
   const centre = (i) => cell * (i + 0.5);
   const nearest = (pos) => Math.max(0, Math.min(tabs.length - 1, Math.round(pos / cell - 0.5)));
 
@@ -105,32 +104,12 @@ p { color: #555b66; margin: 6px 0 16px; }
     o.v += o.s * dt;
   }
 
-  /* Endene er harde: linsen stopper, klemmes sammen og spretter tilbake. */
-  function wall() {
-    const lo = centre(0), hi = centre(tabs.length - 1);
-    const hit = x.v < lo ? -1 : x.v > hi ? 1 : 0;
-    if (!hit) {
-      if (x.v > lo + 8 && x.v < hi - 8) touching = 0;
-      return;
-    }
-    const speed = Math.abs(x.s);
-    x.v = hit < 0 ? lo : hi;
-    // Første treff gir alltid en tydelig rekyl, også når man drar rolig inntil.
-    const first = touching !== hit && speed > 60;
-    if (first || speed > 150) {
-      side = hit;
-      q.s += Math.max(0.09, Math.min(0.22, speed / 3000)) * 32;
-      x.s = -hit * Math.max(speed * 0.35, first ? 260 : 0);
-      touching = hit;
-    } else x.s = 0;
-  }
-
   function draw() {
     const lift = Math.max(0, Math.min(1.15, p.v));
     const stretch = calm.matches ? 0 : Math.min(0.18, Math.abs(x.s) / 4500);
-    const sx = (pillW / lensW + (1 - pillW / lensW) * lift) * (1 + stretch) * (1 - q.v);
-    const sy = (55 / 72 + (1 - 55 / 72) * lift) * (1 - stretch * 0.6) * (1 + q.v * 0.5);
-    const cx = x.v + side * lensW * q.v / 2; // ytterkanten blir liggende mot veggen
+    const sx = (pillW / lensW + (1 - pillW / lensW) * lift) * (1 + stretch);
+    const sy = (55 / 72 + (1 - 55 / 72) * lift) * (1 - stretch * 0.6);
+    const cx = x.v + pull.v; // linsen glir litt lenger ut enn linja
     lens.style.transform = `translate3d(${cx - lensW / 2}px,0,0) scale(${sx},${sy})`;
     // Kopien motskaleres, så ikonene bare forstørres og ikke strekkes sammen med linsen.
     const m = calm.matches ? 1 : 1 + 0.15 * Math.min(1, lift);
@@ -145,7 +124,7 @@ p { color: #555b66; margin: 6px 0 16px; }
     base.style.clipPath = up
       ? `polygon(0 0, ${a}px 0, ${a}px 100%, ${b}px 100%, ${b}px 0, 100% 0, 100% 100%, 0 100%)`
       : '';
-    bar.style.transform = calm.matches ? '' : `translate3d(${side * q.v * 28}px,0,0) scale(${1 + 0.04 * lift})`; // hele linja får et dytt
+    bar.style.transform = calm.matches ? '' : `translate3d(${pull.v}px,0,0) scale(${1 + 0.04 * lift})`;
   }
 
   function tick(now) {
@@ -153,17 +132,16 @@ p { color: #555b66; margin: 6px 0 16px; }
     last = now;
     // Et kort trykk: linsen blir løftet til den er nesten fremme.
     if (!drag && Math.abs(x.to - x.v) < cell * 0.12) p.to = 0;
-    if (calm.matches) { x.v = Math.max(centre(0), Math.min(centre(tabs.length - 1), x.to)); p.v = p.to; x.s = p.s = q.v = q.s = 0; } else {
+    if (calm.matches) { x.v = x.to; p.v = p.to; x.s = p.s = pull.v = pull.s = 0; } else {
       for (; dt > 0; dt -= 0.004) {
         const h = Math.min(dt, 0.004);
         spring(x, 520, 36, h);
         spring(p, 420, 30, h);
-        spring(q, 600, 22, h);
-        wall();
+        spring(pull, 170, 26, h); // kritisk dempet: ingen tilbakesprett
       }
     }
-    const rest = !drag && Math.abs(x.to - x.v) < 0.2 && Math.abs(x.s) < 4 && Math.abs(p.to - p.v) < 0.004 && Math.abs(p.s) < 0.05 && Math.abs(q.v) < 0.002 && Math.abs(q.s) < 0.05;
-    if (rest) { x.v = x.to; p.v = p.to; x.s = p.s = q.v = q.s = 0; }
+    const rest = !drag && Math.abs(x.to - x.v) < 0.2 && Math.abs(x.s) < 4 && Math.abs(p.to - p.v) < 0.004 && Math.abs(p.s) < 0.05 && Math.abs(pull.to - pull.v) < 0.05 && Math.abs(pull.s) < 1;
+    if (rest) { x.v = x.to; p.v = p.to; pull.v = pull.to; x.s = p.s = pull.s = 0; }
     draw();
     frame = rest ? 0 : requestAnimationFrame(tick);
   }
@@ -203,9 +181,10 @@ p { color: #555b66; margin: 6px 0 16px; }
   });
   bar.addEventListener('pointermove', (ev) => {
     if (ev.pointerId !== drag) return;
-    // Fingeren forbi ytterfanen skyver linsen inn i veggen.
-    const pos = where(ev), lo = centre(0), hi = centre(tabs.length - 1);
-    x.to = pos < lo - 12 ? lo - 40 : pos > hi + 12 ? hi + 40 : at(ev);
+    x.to = at(ev);
+    // Jo lenger forbi, jo tregere: høyst 5 px.
+    const over = where(ev) - x.to;
+    pull.to = 5 * over / (Math.abs(over) + 30);
     run();
   });
   function end(ev) {
@@ -213,6 +192,7 @@ p { color: #555b66; margin: 6px 0 16px; }
     drag = null;
     const i = ev.type === 'pointerup' ? nearest(at(ev)) : active;
     x.to = centre(i);
+    pull.to = 0;
     select(i);
     run();
   }
