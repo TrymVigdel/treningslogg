@@ -1,5 +1,5 @@
 /* Øk VERSION hver gang du publiserer endringer. Treningsdata ligger i localStorage og røres ikke. */
-const VERSION = '2.34.0';
+const VERSION = '2.35.0';
 const PREFIX = 'treningslogg-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -40,7 +40,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  const url = new URL(request.url);
+  // Testsiden for menyen hentes alltid fra nettet, ellers viser den appen.
+  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/meny-test.html')) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(request, { ignoreSearch: true });

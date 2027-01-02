@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9eefb">
+<title>Menytest</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #e9eefb; }
+body { font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #14161a; overflow-x: clip; }
+body::before { content: ""; position: fixed; inset: -10vh -10vw; z-index: -1; background:
+  radial-gradient(38vh 38vh at 8% 12%, rgba(26,140,255,.55), transparent 70%),
+  radial-gradient(42vh 42vh at 95% 30%, rgba(150,100,255,.42), transparent 70%),
+  radial-gradient(40vh 40vh at 10% 70%, rgba(0,200,190,.38), transparent 70%),
+  radial-gradient(36vh 36vh at 90% 95%, rgba(255,140,170,.38), transparent 70%), #e9eefb; }
+main { max-width: 500px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 16px 140px; }
+h1 { font-size: 30px; }
+p { color: #555b66; margin: 6px 0 16px; }
+.blokk { height: 84px; border-radius: 22px; margin-bottom: 12px; background: rgba(255,255,255,.7); }
+.blokk:nth-of-type(odd) { background: linear-gradient(120deg, #1a8cff, #9a6bff); }
+
+.bar { position: fixed; left: 20px; right: 20px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 460px; height: 62px; margin: 0 auto;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* Uskarpheten ligger på et eget lag, så linsen kan stikke utenfor linja. */
+.bar .glass { position: absolute; inset: 0; border-radius: 31px; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.85);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 30px rgba(30,50,100,.22); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
+.row { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.2; color: #14161a; background: none; border: 0; }
+.tab[aria-current] { color: #0a6fd6; }
+.tab svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab .dots { stroke-width: 3.5; }
+.row.base { z-index: 2; }
+
+.lens { position: absolute; left: 0; top: -5px; height: 72px; border-radius: 36px; z-index: 1; pointer-events: none; will-change: transform; }
+.lens.up { z-index: 3; }
+.fill, .clear, .rim, .clip { position: absolute; inset: 0; border-radius: inherit; }
+.fill { background: rgba(110,120,140,.16); }
+.clear { background: linear-gradient(170deg, rgba(255,255,255,.34), rgba(255,255,255,.06) 45%, rgba(255,255,255,.22));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.85), inset 0 0 14px rgba(255,255,255,.75), 0 0 0 .5px rgba(30,40,80,.18), 0 10px 24px rgba(30,50,100,.24); }
+.clip { overflow: hidden; }
+.mag { position: absolute; left: 50%; top: 50%; height: 62px; transform-origin: 0 0; }
+/* Regnbuekanten: gradient klippet til en tynn ring. */
+.rim { padding: 2.5px; background: conic-gradient(from 90deg, transparent, rgba(255,80,80,.7) 12%, rgba(255,210,60,.7) 18%, rgba(70,220,140,.7) 25%, rgba(60,150,255,.8) 32%, rgba(170,90,255,.7) 38%, transparent 50%, transparent 72%, rgba(60,190,255,.45) 80%, rgba(255,110,190,.4) 86%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Tren</h1>
+  <p>Testside for menyen. Sidebytter: <b id="count">0</b></p>
+  <div class="blokk"></div><div class="blokk"></div><div class="blokk"></div><div class="blokk"></div><div class="blokk"></div><div class="blokk"></div><div class="blokk"></div><div class="blokk"></div>
+</main>
+
+<nav class="bar">
+  <div class="glass"></div>
+  <div class="row base">
+    <button class="tab" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Tren</span></button>
+    <button class="tab"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>Historikk</span></button>
+    <button class="tab"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 3 6-7"/></svg><span>Progresjon</span></button>
+    <button class="tab"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" class="dots"/></svg><span>Mer</span></button>
+  </div>
+  <div class="lens" aria-hidden="true">
+    <div class="fill"></div>
+    <div class="clip"><div class="mag row"></div></div>
+    <div class="clear"></div>
+    <div class="rim"></div>
+  </div>
+</nav>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const bar = $('.bar'), base = $('.row.base'), lens = $('.lens'), mag = $('.mag');
+  const fill = $('.fill'), clear = $('.clear'), rim = $('.rim');
+  const tabs = [...base.children];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const t of tabs) mag.appendChild(t.cloneNode(true));
+  for (const b of mag.children) b.tabIndex = -1;
+
+  let active = 0, count = 0, drag = null, frame = 0, last = 0;
+  let width, cell, lensW, pillW;
+  // x = midten av linsen, p = 0 (grå pille) til 1 (løftet linse).
+  const x = { v: 0, s: 0, to: 0 }, p = { v: 0, s: 0, to: 0 };
+  const centre = (i) => cell * (i + 0.5);
+  const nearest = (pos) => Math.max(0, Math.min(tabs.length - 1, Math.round(pos / cell - 0.5)));
+
+  function measure() {
+    width = bar.offsetWidth;
+    cell = width / tabs.length;
+    lensW = Math.min(cell + 16, 112);
+    pillW = Math.min(cell - 4, 88);
+    lens.style.width = `${lensW}px`;
+    mag.style.width = `${width}px`;
+    x.v = x.to = centre(active);
+    draw();
+  }
+
+  function spring(o, k, c, dt) {
+    o.s += (k * (o.to - o.v) - c * o.s) * dt;
+    o.v += o.s * dt;
+  }
+
+  function draw() {
+    const lift = Math.max(0, Math.min(1.15, p.v));
+    const stretch = calm.matches ? 0 : Math.min(0.18, Math.abs(x.s) / 4500);
+    const sx = (pillW / lensW + (1 - pillW / lensW) * lift) * (1 + stretch);
+    const sy = (55 / 72 + (1 - 55 / 72) * lift) * (1 - stretch * 0.6);
+    lens.style.transform = `translate3d(${x.v - lensW / 2}px,0,0) scale(${sx},${sy})`;
+    // Kopien motskaleres, så ikonene bare forstørres og ikke strekkes sammen med linsen.
+    const m = calm.matches ? 1 : 1 + 0.15 * Math.min(1, lift);
+    mag.style.transform = `scale(${m / sx},${m / sy}) translate(${-x.v}px,-31px)`;
+    const up = lift > 0.02;
+    lens.classList.toggle('up', up);
+    mag.style.opacity = up ? 1 : 0;
+    fill.style.opacity = 1 - Math.min(1, lift * 2);
+    clear.style.opacity = rim.style.opacity = Math.min(1, lift);
+    // Hull i den vanlige raden der linsen er, ellers vises ikonene dobbelt gjennom glasset.
+    const a = x.v - lensW * sx / 2 + 7, b = x.v + lensW * sx / 2 - 7;
+    base.style.clipPath = up
+      ? `polygon(0 0, ${a}px 0, ${a}px 100%, ${b}px 100%, ${b}px 0, 100% 0, 100% 100%, 0 100%)`
+      : '';
+    bar.style.transform = calm.matches ? '' : `scale(${1 + 0.04 * lift})`;
+  }
+
+  function tick(now) {
+    let dt = Math.min(0.032, (now - last) / 1000);
+    last = now;
+    // Et kort trykk: linsen blir løftet til den er nesten fremme.
+    if (!drag && Math.abs(x.to - x.v) < cell * 0.12) p.to = 0;
+    if (calm.matches) { x.v = x.to; p.v = p.to; x.s = p.s = 0; } else {
+      for (; dt > 0; dt -= 0.004) {
+        const h = Math.min(dt, 0.004);
+        spring(x, 520, 36, h);
+        spring(p, 420, 30, h);
+      }
+    }
+    const rest = !drag && Math.abs(x.to - x.v) < 0.2 && Math.abs(x.s) < 4 && Math.abs(p.to - p.v) < 0.004 && Math.abs(p.s) < 0.05;
+    if (rest) { x.v = x.to; p.v = p.to; x.s = p.s = 0; }
+    draw();
+    frame = rest ? 0 : requestAnimationFrame(tick);
+  }
+
+  function run() {
+    if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+  }
+
+  function select(i) {
+    if (i === active) return;
+    tabs[active].removeAttribute('aria-current');
+    mag.children[active].removeAttribute('aria-current');
+    active = i;
+    tabs[i].setAttribute('aria-current', 'page');
+    mag.children[i].setAttribute('aria-current', 'page');
+    $('#title').textContent = tabs[i].textContent.trim();
+    $('#count').textContent = ++count;
+  }
+
+  /* Fingerens plass på linja, også mens linja er skalert opp. Stopper ved ytterfanene. */
+  function at(ev) {
+    const box = bar.getBoundingClientRect();
+    const pos = (ev.clientX - box.left) / box.width * width;
+    return Math.max(centre(0), Math.min(centre(tabs.length - 1), pos));
+  }
+
+  bar.addEventListener('pointerdown', (ev) => {
+    if (!ev.isPrimary || drag) return;
+    try { bar.setPointerCapture(ev.pointerId); } catch (e) { /* virker uten også */ }
+    drag = ev.pointerId;
+    x.to = at(ev);
+    p.to = 1;
+    run();
+  });
+  bar.addEventListener('pointermove', (ev) => {
+    if (ev.pointerId !== drag) return;
+    x.to = at(ev);
+    run();
+  });
+  function end(ev) {
+    if (ev.pointerId !== drag) return;
+    drag = null;
+    const i = ev.type === 'pointerup' ? nearest(at(ev)) : active;
+    x.to = centre(i);
+    select(i);
+    run();
+  }
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+  bar.addEventListener('lostpointercapture', end);
+  bar.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  // Tastatur og skjermleser gir klikk uten pekerhendelser.
+  base.addEventListener('click', (ev) => {
+    const i = tabs.indexOf(ev.target.closest('.tab'));
+    if (ev.detail !== 0 || i < 0) return;
+    select(i);
+    x.to = centre(i);
+    run();
+  });
+  addEventListener('resize', measure);
+  measure();
+})();
+</script>
+</body>
+</html>
