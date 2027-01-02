@@ -23,11 +23,14 @@
   <button id="update" class="update" hidden>Ny versjon er klar. Trykk for å laste inn.</button>
 
   <nav id="tabs" class="tabs">
-    <span class="lens" aria-hidden="true"></span>
-    <button data-tab="train"><svg viewBox="0 0 24 24"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Tren</span></button>
-    <button data-tab="history"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>Historikk</span></button>
-    <button data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 3 6-7"/></svg><span>Progresjon</span></button>
-    <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" class="dots"/></svg><span>Mer</span></button>
+    <div class="glass"></div>
+    <div class="tabrow">
+      <button data-tab="train"><svg viewBox="0 0 24 24"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Tren</span></button>
+      <button data-tab="history"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>Historikk</span></button>
+      <button data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 3 6-7"/></svg><span>Progresjon</span></button>
+      <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" class="dots"/></svg><span>Mer</span></button>
+    </div>
+    <div class="lens" aria-hidden="true"><div class="fill"></div><div class="clip"><div class="mag tabrow"></div></div><div class="clear"></div><div class="rim"></div></div>
   </nav>
 
   <div id="sheet" class="sheet" hidden></div>

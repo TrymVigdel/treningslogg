@@ -12,16 +12,6 @@
     const index = () => tabs.indexOf(current());
     let landing = null; // fullfører sveipet som fortsatt glir på plass
 
-    /* pos er et desimaltall: 1,5 er midt mellom fane 1 og 2. */
-    function place(pos, scale = 1) {
-      lens.style.transform = `translateX(${pos * 100}%) scale(${scale})`;
-    }
-    function settle() {
-      nav.classList.remove('pressed');
-      lens.classList.remove('dragging', 'lifted', 'held');
-      place(index());
-    }
-
     /* ---------- Sveip på selve siden ---------- */
 
     let drag = null;
@@ -65,7 +55,6 @@
       if (drag && drag.ghost) drag.ghost.el.remove();
       drag = null;
       reset();
-      nav.classList.remove('swiping');
     }
 
     document.addEventListener('touchstart', (ev) => {
@@ -81,9 +70,7 @@
       if (!drag) return;
       drag.frame = 0;
       if (!calm.matches) move(drag.dx);
-      nav.classList.add('swiping');
-      lens.classList.add('dragging');
-      place(index() - drag.dx / innerWidth);
+      aim(index() - drag.dx / innerWidth);
     }
 
     function moved(ev) {
@@ -140,14 +127,11 @@
       const change = ev.type === 'touchend' && next && speed > -0.2
         && (Math.abs(drag.dx) > innerWidth * 0.25 || (speed > 0.3 && Math.abs(drag.dx) > 20));
       const from = current();
-      nav.classList.remove('swiping');
-      lens.classList.remove('dragging');
       if (calm.matches) { clear(); if (change) go(next, false); settle(); return; }
       const left = change ? innerWidth - Math.abs(drag.dx) : Math.abs(drag.dx);
       const ms = Math.round(Math.max(150, Math.min(260, left / Math.max(1.2, Math.abs(speed)))));
-      lens.style.transitionDuration = `${ms}ms`;
       move(change ? -side * innerWidth : 0, ms);
-      place(change ? index() + side : index());
+      aim(change ? index() + side : index());
       const ghost = drag.ghost;
       drag = null;
       let timer = 0;
@@ -168,7 +152,6 @@
         };
         if (swap && ghost) requestAnimationFrame(() => requestAnimationFrame(show));
         else show();
-        lens.style.transitionDuration = '';
         settle();
       };
       timer = setTimeout(finish, ms);
@@ -177,66 +160,160 @@
     document.addEventListener('touchend', release);
     document.addEventListener('touchcancel', release);
 
-    /* ---------- Dra linsa i fanelinja ---------- */
+    /* ---------- Fanelinja: en glasslinse på fjærer ---------- */
 
-    let bar = null;
-    let swallow = false;
+    const row = nav.querySelector('.tabrow');
+    const mag = nav.querySelector('.mag');
+    const [fill, shine, rim] = ['.fill', '.clear', '.rim'].map((c) => nav.querySelector(c));
+    for (const b of row.children) mag.appendChild(b.cloneNode(true));
+    for (const b of mag.children) b.tabIndex = -1;
 
-    const posAt = (clientX) => {
+    // x = midten av linsen, p = 0 (grå pille) til 1 (løftet linse), pull = linja gir etter forbi enden.
+    const x = { v: 0, s: 0, to: 0 };
+    const p = { v: 0, s: 0, to: 0 };
+    const pull = { v: 0, s: 0, to: 0 };
+    let width = 0;
+    let cell = 0;
+    let lensW = 0;
+    let pillW = 0;
+    let finger = null;
+    let hover = false;
+    let frame = 0;
+    let last = 0;
+
+    const centre = (pos) => cell * (pos + 0.5);
+    const nearest = (at) => Math.max(0, Math.min(tabs.length - 1, Math.round(at / cell - 0.5)));
+
+    function spring(o, k, c, dt) {
+      o.s += (k * (o.to - o.v) - c * o.s) * dt;
+      o.v += o.s * dt;
+    }
+
+    function draw() {
+      const lift = Math.max(0, Math.min(1.15, p.v));
+      const stretch = calm.matches ? 0 : Math.min(0.18, Math.abs(x.s) / 4500);
+      const sx = (pillW / lensW + (1 - pillW / lensW) * lift) * (1 + stretch);
+      const sy = (55 / 72 + (1 - 55 / 72) * lift) * (1 - stretch * 0.6);
+      const cx = x.v + pull.v;
+      lens.style.transform = `translate3d(${cx - lensW / 2}px,0,0) scale(${sx},${sy})`;
+      // Kopien motskaleres, så ikonene bare forstørres og ikke strekkes sammen med linsen.
+      const m = calm.matches ? 1 : 1 + 0.15 * Math.min(1, lift);
+      mag.style.transform = `scale(${m / sx},${m / sy}) translate(${-cx}px,-31px)`;
+      const up = lift > 0.02;
+      lens.classList.toggle('up', up);
+      mag.style.opacity = up ? 1 : 0;
+      fill.style.opacity = 1 - Math.min(1, lift * 2);
+      shine.style.opacity = rim.style.opacity = Math.min(1, lift);
+      // Hull i den vanlige raden der linsen er, ellers vises ikonene dobbelt gjennom glasset.
+      const a = cx - (lensW * sx) / 2 + 7;
+      const b = cx + (lensW * sx) / 2 - 7;
+      row.style.clipPath = up
+        ? `polygon(0 0, ${a}px 0, ${a}px 100%, ${b}px 100%, ${b}px 0, 100% 0, 100% 100%, 0 100%)`
+        : '';
+      nav.style.transform = calm.matches || (!lift && !pull.v) ? '' : `translate3d(${pull.v}px,0,0) scale(${1 + 0.04 * lift})`;
+    }
+
+    function tick(now) {
+      let dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      // Etter et kort trykk holder linsen seg løftet til den er nesten fremme.
+      if (!finger && !hover && Math.abs(x.to - x.v) < cell * 0.12) p.to = 0;
+      if (calm.matches) {
+        x.v = x.to; p.v = p.to; x.s = p.s = pull.v = pull.s = 0;
+      } else {
+        for (; dt > 0; dt -= 0.004) {
+          const h = Math.min(dt, 0.004);
+          spring(x, 520, 36, h);
+          spring(p, 420, 30, h);
+          spring(pull, 170, 26, h); // kritisk dempet: ingen tilbakesprett
+        }
+      }
+      const rest = Math.abs(x.to - x.v) < 0.2 && Math.abs(x.s) < 4 && Math.abs(p.to - p.v) < 0.004 && Math.abs(p.s) < 0.05
+        && Math.abs(pull.to - pull.v) < 0.05 && Math.abs(pull.s) < 1;
+      if (rest) { x.v = x.to; p.v = p.to; pull.v = pull.to; x.s = p.s = pull.s = 0; }
+      draw();
+      frame = rest ? 0 : requestAnimationFrame(tick);
+    }
+
+    function run() {
+      if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    }
+
+    /* pos er et desimaltall: 1,5 er midt mellom fane 1 og 2. */
+    function aim(pos) {
+      x.to = centre(Math.max(0, Math.min(tabs.length - 1, pos)));
+      run();
+    }
+    const settle = () => aim(index());
+
+    function measure() {
+      width = nav.offsetWidth;
+      cell = width / tabs.length;
+      lensW = Math.min(cell + 16, 112);
+      pillW = Math.min(cell - 4, 88);
+      lens.style.width = `${lensW}px`;
+      mag.style.width = `${width}px`;
+      x.v = x.to = centre(index());
+      draw();
+    }
+
+    /* Fingerens plass på linja, også mens den er skalert opp. */
+    function where(ev) {
       const box = nav.getBoundingClientRect();
-      const cell = (box.width - 12) / tabs.length;
-      return Math.max(0, Math.min(tabs.length - 1, (clientX - box.left - 6) / cell - 0.5));
-    };
+      return ((ev.clientX - box.left) / box.width) * width;
+    }
+    const inside = (at) => Math.max(centre(0), Math.min(centre(tabs.length - 1), at));
 
-    function follow(x, held) {
-      lens.classList.toggle('held', !!held); // holdt nede: linsa sitter fast på pekeren
-      lens.classList.add('dragging', 'lifted');
-      place(posAt(x), 1.06);
+    function follow(ev) {
+      x.to = inside(where(ev));
+      const over = where(ev) - x.to;
+      pull.to = (5 * over) / (Math.abs(over) + 30); // forbi enden: høyst 5 px
+      p.to = 1;
+      run();
     }
 
     nav.addEventListener('pointerdown', (ev) => {
-      swallow = false;
-      bar = { x: ev.clientX, moved: false };
-      // Hele linja vokser til man slipper; linsa inni følger med i størrelsen.
-      const pos = Math.round(posAt(ev.clientX));
-      nav.classList.add('pressed');
-      lens.classList.add('dragging');
-      place(pos);
+      if (!ev.isPrimary || finger != null) return;
+      try { nav.setPointerCapture(ev.pointerId); } catch (e) { /* uten fangst virker det også */ }
+      finger = ev.pointerId;
+      follow(ev);
     });
     nav.addEventListener('pointermove', (ev) => {
-      if (!bar) {
-        // Musepeker over linja: linsa følger med, og siden byttes uten trykk.
-        // Ikke mens en økt bygges; da ville den forsvinne bare man sveiper forbi.
-        if (ev.pointerType !== 'mouse' || !canSwipe()) return;
-        follow(ev.clientX);
-        const over = tabs[Math.round(posAt(ev.clientX))];
-        if (over !== current()) go(over);
-        return;
-      }
-      if (!bar.moved && Math.abs(ev.clientX - bar.x) < 8) return;
-      if (!bar.moved) { bar.moved = true; try { nav.setPointerCapture(ev.pointerId); } catch (e) { /* uten fangst virker det også */ } }
-      follow(ev.clientX, true);
+      if (ev.pointerId === finger) return follow(ev);
+      // Musepeker over linja: linsa følger med, og siden byttes uten trykk.
+      // Ikke mens en økt bygges; da ville den forsvinne bare man sveiper forbi.
+      if (finger != null || ev.pointerType !== 'mouse' || !canSwipe()) return;
+      hover = true;
+      follow(ev);
+      const over = tabs[nearest(x.to)];
+      if (over !== current()) go(over);
     });
     nav.addEventListener('pointerleave', (ev) => {
-      if (ev.pointerType !== 'mouse' || (bar && bar.moved)) return;
-      bar = null;
+      if (ev.pointerType !== 'mouse' || finger != null) return;
+      hover = false;
+      pull.to = 0;
       settle();
     });
-    const drop = (ev) => {
-      if (!bar) return;
-      const moved = bar.moved;
-      bar = null;
-      if (!moved) return settle(); // et trykk: klikket bytter fane etterpå
-      swallow = true;
-      const next = tabs[Math.round(posAt(ev.clientX))];
-      if (ev.type === 'pointerup' && next !== current()) go(next);
-      settle();
-    };
-    nav.addEventListener('pointerup', drop);
-    nav.addEventListener('pointercancel', drop);
-    nav.addEventListener('click', (ev) => { if (swallow) { swallow = false; ev.stopImmediatePropagation(); } }, true);
+    // Siden byttes først når man slipper.
+    function end(ev) {
+      if (ev.pointerId !== finger) return;
+      finger = null;
+      pull.to = 0;
+      if (ev.type === 'pointerup') {
+        const i = nearest(inside(where(ev)));
+        aim(i);
+        go(tabs[i]);
+      } else settle();
+    }
+    nav.addEventListener('pointerup', end);
+    nav.addEventListener('pointercancel', end);
+    nav.addEventListener('lostpointercapture', end);
+    nav.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    // Pekerklikk er alt håndtert over. Klikk fra tastatur og skjermleser (detail 0) slipper gjennom.
+    nav.addEventListener('click', (ev) => { if (ev.detail) ev.stopImmediatePropagation(); }, true);
+    addEventListener('resize', measure);
 
-    settle();
-    return { sync: () => { if (!landing && !bar && !lens.classList.contains('lifted')) place(index()); } };
+    measure();
+    return { sync: () => { if (!landing && !finger && !hover && !(drag && drag.axis === 'x')) settle(); } };
   };
 })(window);
